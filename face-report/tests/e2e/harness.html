@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>브라우저 연결부 테스트</title>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import * as photos from "../../js/photos.js";
+import * as tools from "../../js/tools.js";
+import * as landmarker from "../../js/landmarker.js";
+import * as exporter from "../../js/export.js";
+import * as measure from "../../js/measure.js";
+import * as views from "../../js/views.js";
+import * as model from "../../js/report-model.js";
+import * as exif from "./exif.js";
+import * as sample from "../helpers/sample-report.js";
+
+window.T = { photos, tools, landmarker, exporter, measure, views, model, exif, sample };
+window.T_READY = true;
+</script>
+</body>
+</html>
