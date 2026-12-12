@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>남자 얼굴 리포트</title>
+<meta name="claude:search" content="얼굴 리포트 도구를 만들기 전에 이 기기에서 필요한 기능이 되는지 확인하는 점검 페이지예요. 측정 도구 파일을 한 번 골라 두고, 사진으로 얼굴 점 측정, AI에 사진 보내기, 이미지 저장, 복사를 버튼으로 하나씩 시험한 뒤 결과를 목록으로 보여 줘요.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#15181c,#eef0f2);--mute:light-dark(#5b636b,#a3abb3);--line:light-dark(#dde2e6,#2c3137);--ok:light-dark(#0b7a3b,#5fd08f);--bad:light-dark(#b3261e,#ff8a80);--btn:light-dark(#15181c,#eef0f2);--btnink:light-dark(#ffffff,#121417)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:28px;line-height:1.15;margin:0 0 8px}
+h2{font-size:18px;margin:28px 0 8px}
+p{margin:0 0 12px}
+.mute{color:var(--mute);font-size:14px}
+ol{list-style:none;padding:0;margin:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+li b{font-weight:600}
+li .st{grid-column:2;overflow-wrap:anywhere;font-size:14px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+button,label.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;margin:6px 8px 6px 0;border:0;border-radius:10px;background:var(--btn);color:var(--btnink);font:inherit;font-weight:600;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--ok);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+#card{width:320px;max-width:100%;background:#ffffff;color:#15181c;border:1px solid #dde2e6;border-radius:14px;padding:16px;margin-top:8px}
+#card h3{margin:0 0 4px;font-size:22px}
+#card p{font-size:15px;margin:0 0 8px}
+#card svg{display:block;width:100%;height:auto}
+a{color:var(--ink);text-underline-offset:3px}
+p a{display:inline-block;padding:10px 0}
+#png{max-width:100%;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>남자 얼굴 리포트 준비 점검</h1>
+<p>리포트 도구를 만들기 전에, 이 기기에서 필요한 기능이 되는지 확인하는 페이지예요. 자동 점검이 끝나면 아래 0번부터 차례로 해 주세요.</p>
+<p class="mute" id="status">점검을 준비하고 있어요…</p>
+
+<h2>점검 결과</h2>
+<ol id="checks">
+  <li id="row-modules"><b>스크립트</b><span class="st">확인 중…</span></li>
+  <li id="row-cdn"><b>외부 라이브러리</b><span class="st">확인 중…</span></li>
+  <li id="row-tools"><b>측정 도구 파일</b><span class="st">확인 중…</span></li>
+  <li id="row-caps"><b>기능 연결</b><span class="st">확인 중…</span></li>
+  <li id="row-limits"><b>AI 사진 한도</b><span class="st">확인 중…</span></li>
+  <li id="row-dbPrivate"><b>본인 저장</b><span class="st">확인 중…</span></li>
+  <li id="row-mediapipe"><b>얼굴 측정</b><span class="st">아래 1번 버튼을 눌러 주세요</span></li>
+  <li id="row-aiImages"><b>AI 사진 전송</b><span class="st">아래 2번 버튼을 눌러 주세요</span></li>
+  <li id="row-export"><b>이미지 저장</b><span class="st">아래 3번 버튼을 눌러 주세요</span></li>
+  <li id="row-clipboard"><b>복사</b><span class="st">아래 4번 버튼을 눌러 주세요</span></li>
+</ol>
+
+<h2>0. 측정 도구 준비 (처음 한 번)</h2>
+<p>얼굴 측정에 쓰는 공개 파일 2개를 받아서 골라 주세요. 링크를 누르면 브라우저에서 내려받기가 시작돼요. 둘 다 받은 뒤 아래 버튼으로 두 파일을 함께(또는 하나씩) 고르면, 이 기기 브라우저에 저장해서 다음부터는 다시 고르지 않아도 돼요.</p>
+<p><a href="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm/vision_wasm_internal.wasm" target="_blank" rel="noopener">① 측정 프로그램 받기 (vision_wasm_internal.wasm, 약 15MB)</a><br>
+<a href="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task" target="_blank" rel="noopener">② 얼굴 모델 받기 (face_landmarker.task, 약 4MB)</a></p>
+<label class="btn" for="tools">받은 파일 고르기<input id="tools" type="file" multiple></label>
+
+<h2>1. 얼굴 측정</h2>
+<p>본인 정면 사진을 하나 골라 주세요. 사진은 이 기기 안에서만 쓰고 어디에도 보내거나 저장하지 않아요.</p>
+<label class="btn" for="photo">정면 사진으로 측정 테스트<input id="photo" type="file" accept="image/*"></label>
+
+<h2>2. AI 사진 전송</h2>
+<p>글자 A·B·C가 적힌 그림 3장을 AI에 보내 순서대로 읽는지 봐요. 처음에는 Claude가 AI 사용 허용을 물어봐요.</p>
+<button id="ai" type="button">AI 사진 전송 테스트</button>
+
+<h2>3. 이미지 저장</h2>
+<p>아래 카드를 그림으로 바꿔 저장해요. 만들어진 그림에서 한글과 차트가 깨지지 않았는지 봐 주세요.</p>
+<button id="export" type="button">이미지 저장 테스트</button>
+<div id="card">
+  <h3>지적·댄디형</h3>
+  <p>차분하고 단정한 첫인상이에요. 눈썹을 정돈하면 또렷함이 더 살아나요.</p>
+  <div id="radar"></div>
+</div>
+<img id="png" alt="만들어진 그림" hidden>
+
+<h2>4. 복사</h2>
+<button id="copy" type="button">복사 테스트</button>
+
+<p class="mute" id="run"></p>
+</main>
+<script>
+setTimeout(function () {
+  if (!window.__probeLoaded) {
+    var el = document.getElementById("status");
+    if (el) el.textContent = "모듈 로드 실패: 이 화면에서 스크립트 파일을 불러오지 못했어요.";
+  }
+}, 5000);
+</script>
+<script type="module" src="probe/probe.js"></script>
+</body>
+</html>

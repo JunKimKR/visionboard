@@ -1,0 +1,10 @@
+{
+  "name": "face-report",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "TZ=Asia/Seoul node --test tests/*.test.js",
+    "vendor": "bash scripts/fetch-vendor.sh",
+    "e2e": "node tests/e2e/adapters.e2e.cjs && node tests/e2e/app.e2e.cjs"
+  }
+}
