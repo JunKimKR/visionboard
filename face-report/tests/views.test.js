@@ -6,6 +6,7 @@ import { findBannedTerms } from "../js/validate.js";
 import { buildReportModel } from "../js/report-model.js";
 import { esc, formatElapsed, homeView, inputView, progressView, reportView, historyView, confirmView, copyFallbackView } from "../js/views.js";
 import { SAMPLE_PERSON, makeSampleReport } from "./helpers/sample-report.js";
+import { TOOL_FILES } from "../js/tools.js";
 
 const fx = (n) => JSON.parse(readFileSync(new URL(`./fixtures/${n}.valid.json`, import.meta.url)));
 const parts = { analysis: fx("analysis"), guide: fx("guide"), muse: fx("muse") };
@@ -96,4 +97,29 @@ test("screens never show undefined, null or NaN for missing values", () => {
     inputView({ people: [], personId: null, person: { name: "가람" }, errors: [], slots: { front: { status: "error" } }, canStart: false }),
     historyView({ person: { id: "p1", name: "가람" }, reports: [{ id: "r1" }] })];
   for (const h of htmls) assert.equal(leak(h), null);
+});
+
+// Task 10: 측정 도구 준비 칸(Task 1 판단)과 기록 화면 삭제 버튼 문구
+test("input view offers tool setup when tools are missing, one line when ready", () => {
+  const base = { people: [], personId: null, person: null, errors: [], slots: {}, canStart: false };
+  const missing = inputView({ ...base, tools: { status: "missing", note: XSS } });
+  for (const t of TOOL_FILES) assert.ok(missing.includes(`href="${t.url}"`), t.key);
+  assert.ok(missing.includes("data-tools") && !missing.includes("<img src=x"));
+  const ready = inputView({ ...base, tools: { status: "ready", note: "" } });
+  assert.ok(ready.includes("측정 도구 준비됨") && !ready.includes("data-tools"));
+});
+test("history delete button names what goes", () => {
+  const html = historyView({ person: { ...SAMPLE_PERSON, id: "p1" }, reports: [], audit: { count: 0, photoLike: 0, bannedTerms: [] } });
+  assert.ok(html.includes(">가족 정보 삭제<"));
+});
+test("ready tools line keeps the note, escaped", () => {
+  const base = { people: [], personId: null, person: null, errors: [], slots: {}, canStart: false };
+  const html = inputView({ ...base, tools: { status: "ready", note: `다음에 다시 골라야 해요 ${XSS}` } });
+  assert.ok(html.includes("측정 도구 준비됨") && html.includes("다음에 다시 골라야 해요") && !html.includes("<img src=x"));
+});
+test("progress puts the stop button in the header, away from where 분석 시작 was", () => {
+  const steps = STEPS.map((label) => ({ label, status: "wait" }));
+  const html = progressView({ steps, elapsedSec: 0, error: null, running: true });
+  const head = html.slice(html.indexOf('<header class="screen-head">'), html.indexOf("</header>"));
+  assert.ok(head.includes('data-role="progress-actions"') && head.includes('data-action="abort"'));
 });

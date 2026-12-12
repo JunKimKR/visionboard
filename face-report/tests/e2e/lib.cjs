@@ -52,6 +52,7 @@ function createRunner() {
   let failed = 0;
   return {
     async test(name, fn) {
+      if (process.env.ONLY && !name.includes(process.env.ONLY)) return; // 한 테스트만: ONLY="이름 일부"
       try {
         await fn();
         passed++;

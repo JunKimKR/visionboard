@@ -34,9 +34,11 @@ function deepFreeze(v) {
 const lastSegment = (path) => path.slice(path.lastIndexOf("/") + 1);
 const dbError = (code, message) => ({ code, message });
 
-export function createFakeDb({ hangReads = false } = {}) {
+// writeDelayMs: 쓰기(set/delete)를 늦춰 실제 db 왕복 시간을 흉내 낸다(연타 테스트용).
+export function createFakeDb({ hangReads = false, writeDelayMs = 0 } = {}) {
   const docs = new Map(); // 문서 경로 -> 본문(postMessage처럼 structuredClone으로 보관)
   const never = () => new Promise(() => {});
+  const writeDelay = () => (writeDelayMs > 0 ? new Promise((r) => setTimeout(r, writeDelayMs)) : null);
   const metadata = () => ({ fromCache: false, hasPendingWrites: false });
 
   function snapshot(path) {
@@ -55,11 +57,13 @@ export function createFakeDb({ hangReads = false } = {}) {
         return snapshot(path);
       },
       async set(data) {
+        await writeDelay();
         if (!data || typeof data !== "object" || Array.isArray(data)) throw dbError("invalid_argument", "body must be an object");
         if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_BODY_BYTES) throw dbError("invalid_argument", "body is over 256 KiB");
         docs.set(path, structuredClone(data));
       },
       async delete() {
+        await writeDelay();
         docs.delete(path);
       },
       collection: (sub) => colRef(`${path}/${sub}`),

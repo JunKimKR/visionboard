@@ -3,6 +3,7 @@
 // 한 화면 안에서 main.js가 고치는 노드에는 data-role을 단다(경과 시간, 단계, 사진 칸 상태, 오류 영역).
 import { KEYWORDS, HAIR_TEXTURES, HAIR_DENSITIES, HAIR_CONCERNS, PHOTO_SLOTS, LIMITS, COPY } from "./constants.js";
 import { radarSvg } from "./radar.js";
+import { TOOL_FILES } from "./tools.js";
 import { localDateString } from "./report-model.js";
 
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -41,7 +42,7 @@ export function homeView({ people = [], latest = {}, storeAvailable = true, load
   else list = `<ul class="people">${people.map(row).join("")}</ul>`;
 
   return `<section class="screen home">
-<header class="screen-head"><p class="eyebrow">가족용</p><h1>남자 얼굴 리포트</h1>
+<header class="screen-head"><h1>남자 얼굴 리포트</h1>
 <p class="lead">사진 3장으로 첫인상, 얼굴형, 헤어 가이드를 정리해요.</p></header>
 <button type="button" class="btn primary block" data-action="new">새 리포트 만들기</button>
 <section class="block"><h2>가족</h2>${list}</section>
@@ -71,7 +72,21 @@ export function formErrorsHtml(errors = []) {
   return errors.map((e) => `<li>${esc(e)}</li>`).join("");
 }
 
-export function inputView({ people = [], personId = null, person = null, errors = [], slots = {}, canStart = false } = {}) {
+// 측정 도구 파일(처음 한 번). 없으면 받는 링크 두 개와 파일 고르기, 있으면 한 줄만.
+export function toolsBlockHtml(tools) {
+  if (!tools) return "";
+  if (tools.status === "ready") {
+    return `<p class="tools-ok" data-role="tools">측정 도구 준비됨${tools.note ? ` · ${esc(tools.note)}` : ""}</p>`;
+  }
+  const links = TOOL_FILES.map((t, i) => `<li><a href="${esc(t.url)}" target="_blank" rel="noopener">${i ? "②" : "①"} ${esc(t.label)} 받기 (${esc(t.sizeText)})</a></li>`).join("");
+  return `<section class="block tools" data-role="tools"><h2>얼굴 측정 도구 (처음 한 번)</h2>
+<p class="muted">얼굴 비율을 재려면 파일 2개가 필요해요. 두 링크에서 파일을 받은 뒤 "받은 파일 고르기"로 두 파일을 함께 골라 주세요. 없어도 리포트는 사진 판단만으로 만들어요.</p>
+<ol class="tool-links">${links}</ol>
+<label class="btn"><input type="file" multiple data-tools>받은 파일 고르기</label>
+<p class="muted" data-role="tools-note" role="status">${tools.status === "checking" ? "확인 중…" : esc(tools.note)}</p></section>`;
+}
+
+export function inputView({ people = [], personId = null, person = null, errors = [], slots = {}, canStart = false, tools = null } = {}) {
   const p = person ?? {};
   const options = [`<option value=""${personId ? "" : " selected"}>새 가족</option>`,
     ...people.map((x) => `<option value="${esc(x.id)}"${x.id === personId ? " selected" : ""}>${esc(x.name)}</option>`)].join("");
@@ -102,6 +117,7 @@ ${fieldset("원하는 이미지", wantedChips,
 <input name="memo" type="text" maxlength="${LIMITS.memoMax}" placeholder="예: 회사에서 인상이 세 보인다는 말을 들음" value="${esc(p.memo)}"></label>
 </form>
 <ul class="errors" role="alert" data-role="form-errors"${errors.length ? "" : " hidden"}>${formErrorsHtml(errors)}</ul>
+${toolsBlockHtml(tools)}
 <section class="block photos"><h2>사진 3장</h2>
 <p class="muted">카톡으로 받은 사진을 칸마다 골라요. 사진은 저장하지 않아요.</p>
 <button type="button" class="btn" data-action="copy-guide">촬영 안내 복사</button>
@@ -134,13 +150,18 @@ export function progressErrorHtml(error) {
     + `<button type="button" class="btn" data-action="home">처음으로</button></div></div>`;
 }
 
+export function progressActionsHtml(running) {
+  return running ? `<button type="button" class="btn" data-action="abort">중단</button>` : "";
+}
+
 export function progressView({ steps = [], elapsedSec = 0, error = null, running = false } = {}) {
   return `<section class="screen progress">
-<header class="screen-head"><h1>리포트 만드는 중</h1><p class="muted">화면을 켜 둔 채로 기다려 주세요.</p></header>
+<header class="screen-head"><div class="head-row"><h1>리포트 만드는 중</h1>
+<div class="head-actions" data-role="progress-actions">${progressActionsHtml(running)}</div></div>
+<p class="muted">화면을 켜 둔 채로 기다려 주세요.</p></header>
 <ol class="steps" data-role="steps">${stepsListHtml(steps)}</ol>
 <p class="elapsed">경과 시간 <span data-role="elapsed">${formatElapsed(elapsedSec)}</span></p>
 <div data-role="progress-error">${progressErrorHtml(error)}</div>
-<div class="row" data-role="progress-actions">${running ? `<button type="button" class="btn" data-action="abort">중단</button>` : ""}</div>
 </section>`;
 }
 
@@ -149,23 +170,22 @@ export function progressView({ steps = [], elapsedSec = 0, error = null, running
 const FEATURE_NAMES = [["eyes", "눈"], ["brows", "눈썹"], ["nose", "코"], ["lips", "입"], ["jaw", "턱선"],
   ["forehead", "이마·헤어라인"], ["profile", "옆모습"]];
 
-const section = (no, key, title, body) =>
-  `<section class="report-section" data-section="${key}"><h2><span class="sec-no" aria-hidden="true">${no}</span>${title}</h2>${body}</section>`;
+const section = (key, title, body) => `<section class="report-section" data-section="${key}"><h2>${title}</h2>${body}</section>`;
 const specs = (rows) =>
   `<dl class="specs">${rows.filter(([, v]) => v).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>`;
 const missingBlock = (text) => `<section class="report-section missing" data-section="missing"><p>${text}</p>`
   + `<div data-export="hide"><button type="button" class="btn primary" data-action="resume">남은 단계 다시 만들기</button></div></section>`;
 
 function summarySection(t) {
-  return section("01", "summary", "첫인상 요약", `<p class="report-meta">${joinDot([esc(t.name), ageText(t.age), esc(t.date)])}</p>
+  return section("summary", "첫인상 요약", `<div class="hero"><p class="report-meta">${joinDot([esc(t.name), ageText(t.age), esc(t.date)])}</p>
 <p class="type-label">이미지 타입</p><p class="type-name">${esc(t.typeName)}</p>
-<p class="first-impression">${esc(t.firstImpression)}</p>
+<p class="first-impression">${esc(t.firstImpression)}</p></div>
 <figure class="radar">${radarSvg(t.scores)}</figure>
 <p class="type-desc">${esc(t.typeDescription)}</p>`);
 }
 
 function charmsSection(charms = []) {
-  return section("02", "charms", "매력 포인트",
+  return section("charms", "매력 포인트",
     `<ol class="charms">${charms.map((c) => `<li class="charm"><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></li>`).join("")}</ol>`);
 }
 
@@ -185,7 +205,7 @@ function faceSection(f) {
   }
   const features = f.features ?? {};
   const photoIssues = f.photoIssues ?? [];
-  return section("03", "face", "얼굴 분석", `<div class="face-shape"><p class="type-label">얼굴형</p><p class="face-shape-name">${esc(f.shape)}</p>
+  return section("face", "얼굴 분석", `<div class="face-shape"><p class="type-label">얼굴형</p><p class="face-shape-name">${esc(f.shape)}</p>
 <p>${esc(f.shapeReason)}</p></div>
 <h3>비율</h3>${ratios}
 <h3>부위별 특징</h3>${specs(FEATURE_NAMES.map(([k, label]) => [label, features[k] ? esc(features[k]) : ""]))}
@@ -206,7 +226,7 @@ ${specs([["스타일", esc(s.name)], ["기장", lengths], ["가르마", esc(s.pa
 }
 
 function hairSection(h) {
-  return section("04", "hair", "헤어 가이드",
+  return section("hair", "헤어 가이드",
     styleCard("① 내 얼굴에 맞는 스타일", h.forFace, "forFace") + styleCard(`② ${esc(h.goalLabel)}`, h.forGoal, "forGoal"));
 }
 
@@ -215,7 +235,7 @@ function careSection(c) {
   const g = c.glasses;
   const block = (title, body) => `<div class="care-block"><h3>${title}</h3>${body}</div>`;
   const skin = Array.isArray(c.skin) ? c.skin : [];
-  return section("05", "care", g ? "눈썹 · 안경 · 수염 · 피부" : "눈썹 · 수염 · 피부",
+  return section("care", g ? "눈썹 · 안경 · 수염 · 피부" : "눈썹 · 수염 · 피부",
     block("눈썹", specs([["모양", esc(b.shape)], ["두께", esc(b.thickness)], ["정리", esc(b.trim)]]))
     + (g ? block("안경", specs([["안경테 모양", esc(g.frameShape)], ["테 두께", esc(g.thickness)], ["테 색", esc(g.color)], ["이유", esc(g.why)]])) : "")
     + block("수염", `<p>${esc(c.beard)}</p>`)
@@ -223,7 +243,7 @@ function careSection(c) {
 }
 
 function museSection(m) {
-  return section("06", "muse", "비슷한 분위기 연예인",
+  return section("muse", "비슷한 분위기 연예인",
     `<ul class="muse">${(m.people ?? []).map((p) => `<li><p class="muse-name">${esc(p.name)}</p><p>${esc(p.reason)}</p></li>`).join("")}</ul>`
     + `<p class="note">${esc(m.note)}</p>`);
 }
@@ -267,7 +287,7 @@ export function historyView({ person, reports = [], audit } = {}) {
 <button type="button" class="btn primary block" data-action="new" data-person="${esc(p.id)}">새 리포트</button>
 <section class="block"><h2>지난 리포트</h2>${rows}</section>
 <p class="audit" data-role="audit">점검: 리포트 ${esc(a.count)}개 · 사진 데이터 ${a.photoLike ? `${esc(a.photoLike)}개` : "없음"} · 금지 표현 ${terms}</p>
-<div class="danger-zone"><button type="button" class="btn danger" data-action="delete-person" data-id="${esc(p.id)}">가족 삭제</button>
+<div class="danger-zone"><button type="button" class="btn danger" data-action="delete-person" data-id="${esc(p.id)}">가족 정보 삭제</button>
 <p class="muted">이 가족의 리포트도 모두 지워져요.</p></div>
 </section>`;
 }
